@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS `contracts`;
 DROP TABLE IF EXISTS `students`;
 DROP TABLE IF EXISTS `comments`;
 DROP TABLE IF EXISTS `room_images`;
+DROP TABLE IF EXISTS `rented_reports`;
 DROP TABLE IF EXISTS `contacts`;
 DROP TABLE IF EXISTS `rooms`;
 DROP TABLE IF EXISTS `users`;
@@ -118,6 +119,21 @@ CREATE TABLE `contacts` (
   KEY `idx_contacts_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 5b. Bang bao cao phong da thue (user gui bao cao, admin cap nhat trang thai)
+CREATE TABLE `rented_reports` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `room_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `note` VARCHAR(255) DEFAULT NULL,
+  `status` ENUM('pending', 'confirmed', 'rejected') NOT NULL DEFAULT 'pending',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_reports_room` (`room_id`),
+  KEY `idx_reports_status` (`status`),
+  CONSTRAINT `fk_reports_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_reports_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 6. Bang sinh vien noi tru KTX
 CREATE TABLE `students` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -196,59 +212,87 @@ INSERT INTO `rooms` (
   `price_per_month`, `province`, `address`, `near_vinh_uni`, `distance_to_vinh_uni`, `amenities`, `description`,
   `status`, `approval_status`, `is_hidden`, `views`, `note`, `created_at`
 ) VALUES
-(1, 'KTX-A101', 'Phòng KTX Tòa A101 có điều hòa gần cổng chính ĐH Vinh', 'Ký túc xá', 'Nam', 'Tòa A', 1, 24.0, 4,
- 600000, 'Nghệ An', '182 Lê Duẩn, Bến Thủy, TP Vinh, Nghệ An', 1, '150m',
+(1, 'KTX-D2-104', 'Phòng KTX Nam Dãy nhà số 2 ĐH Vinh (mới nâng cấp, có điều hòa)', 'Ký túc xá', 'Nam', 'KTX Dãy số 2', 1, 24.0, 4,
+ 600000, 'Nghệ An', '182 Lê Duẩn, phường Bến Thủy, TP Vinh, Nghệ An', 1, '120m',
  'Điều hòa, Wi-Fi, Chỗ để xe, An ninh 24/7',
- 'Phòng ký túc xá thoáng mát, giường tầng chắc chắn, bàn học riêng, có bảo vệ trực 24/7 và wifi tốc độ cao.',
- 'available', 'approved', 0, 245, 'Gần cầu thang tầng 1', '2026-08-15 09:00:00'),
+ 'Phòng thuộc Dãy KTX số 2 Trường Đại học Vinh vừa nâng cấp cuối năm 2025. Trang bị giường tầng chắc chắn, bàn học có giá sách, tủ đồ cá nhân, điều hòa và wifi khuôn viên.\n- Điện nước: tính theo công tơ phòng (điện 3.000đ/kWh, nước 15.000đ/m³).\n- An ninh: bảo vệ trực cổng 24/7, nhà xe sinh viên ngay dưới tầng 1.\n- Ưu tiên tân sinh viên và sinh viên chính quy đăng ký theo học kỳ.',
+ 'available', 'approved', 0, 286, 'Còn 3 suất trống', '2026-08-12 09:00:00'),
 
-(1, 'KTX-A102', 'Phòng KTX dịch vụ 2 người Tòa A102 đầy đủ nội thất', 'Ký túc xá', 'Nam', 'Tòa A', 1, 22.0, 2,
- 950000, 'Nghệ An', '182 Lê Duẩn, Bến Thủy, TP Vinh, Nghệ An', 1, '180m',
+(1, 'KTX-D3-202', 'Phòng KTX Dịch vụ 2 người Dãy nhà số 3 ĐH Vinh đầy đủ tiện nghi', 'Ký túc xá', 'Nam', 'KTX Dãy số 3', 2, 22.0, 2,
+ 950000, 'Nghệ An', '182 Lê Duẩn, phường Bến Thủy, TP Vinh, Nghệ An', 1, '150m',
  'Điều hòa, Nóng lạnh, Wi-Fi, Chỗ để xe, An ninh 24/7',
- 'Phòng dịch vụ chất lượng cao dành cho 2 sinh viên, khép kín, yên tĩnh, thuận tiện đi bộ lên giảng đường.',
- 'full', 'approved', 0, 312, 'Phòng dịch vụ 2 người', '2026-08-20 10:30:00'),
+ 'Phòng KTX dịch vụ dành cho 2 sinh viên ở Dãy nhà số 3 trong khuôn viên Trường Đại học Vinh. Không gian sáng thoáng, 2 giường gỗ đơn, 2 bàn học riêng, nhà vệ sinh khép kín có bình nóng lạnh.\n- Điện: 3.000đ/kWh, nước: 15.000đ/m³.\n- Phí vệ sinh & wifi: đã gộp trong phí dịch vụ nội trú.\n- Đi bộ chưa tới 3 phút ra giảng đường nhà A.',
+ 'full', 'approved', 0, 342, 'Phòng dịch vụ 2 giường', '2026-08-22 10:30:00'),
 
-(2, 'PT-BL01', 'Phòng trọ khép kín ngõ 12 Bạch Liêu đi bộ 3 phút tới ĐH Vinh', 'Phòng trọ', 'Nam/Nữ', 'Dãy trọ Bạch Liêu', 2, 20.0, 2,
- 1500000, 'Nghệ An', 'Ngõ 12 đường Bạch Liêu, Bến Thủy, TP Vinh, Nghệ An', 1, '250m',
+(2, 'PT-BL12', 'Phòng trọ khép kín có gác lửng ngõ 12 Bạch Liêu sát cổng ĐH Vinh', 'Phòng trọ', 'Nam/Nữ', 'Nhà trọ Bạch Liêu', 2, 22.0, 2,
+ 1800000, 'Nghệ An', 'Ngõ 12 đường Bạch Liêu, phường Bến Thủy, TP Vinh, Nghệ An', 1, '200m',
  'Điều hòa, Nóng lạnh, Wi-Fi, Gác lửng, Chỗ để xe, Giờ giấc tự do',
- 'Phòng trọ mới xây sạch sẽ, có gác lửng rộng, kệ bếp nấu ăn riêng, camera an ninh hành lang, giờ giấc tự do.',
- 'available', 'approved', 0, 428, 'Không chung chủ', '2026-09-10 14:15:00'),
+ 'Phòng trọ khép kín rộng 22m² có gác lửng ốp gỗ sạch sẽ, kệ bếp nấu ăn riêng có bồn rửa inox, nhà vệ sinh riêng.\n- Giá điện: 3.500đ/kWh (công tơ riêng), nước máy: 18.000đ/m³.\n- Wi-Fi tốc độ cao: 50.000đ/phòng/tháng, để xe tầng 1 miễn phí có camera.\n- Không chung chủ, khóa vân tay, giờ giấc tự do. Cọc 1 tháng.',
+ 'available', 'approved', 0, 465, 'Đi bộ 3 phút ra cổng chính', '2026-09-08 14:15:00'),
 
-(2, 'PT-NKT02', 'Phòng trọ giá rẻ đường Nguyễn Kiệm gần chợ ĐH Vinh', 'Phòng trọ', 'Nam/Nữ', 'Khu trọ Nguyễn Kiệm', 1, 18.0, 2,
- 1200000, 'Nghệ An', '45 Nguyễn Kiệm, Trường Thi, TP Vinh, Nghệ An', 1, '450m',
+(2, 'PT-PH88', 'Phòng trọ sinh viên giá rẻ ngõ 88 đường Phượng Hoàng, Trung Đô', 'Phòng trọ', 'Nam/Nữ', 'Dãy trọ Phượng Hoàng', 1, 15.0, 2,
+ 1200000, 'Nghệ An', 'Ngõ 88 đường Phượng Hoàng, phường Trung Đô, TP Vinh, Nghệ An', 1, '450m',
  'Wi-Fi, Nóng lạnh, Chỗ để xe, Giờ giấc tự do',
- 'Khu trọ yên tĩnh, gần chợ sinh viên và siêu thị, điện nước tính theo giá nhà nước, phù hợp 1-2 sinh viên.',
- 'available', 'approved', 0, 189, 'Điện nước giá dân', '2026-10-05 08:40:00'),
+ 'Phòng trọ bình dân khép kín diện tích 15m², nền gạch men sạch sẽ, có sẵn giường đơn, bàn học nhỏ, quạt treo tường và bình nóng lạnh.\n- Điện: 3.500đ/kWh, nước khoán: 70.000đ/người/tháng.\n- Đường ngõ rộng xe máy tránh nhau thoải mái, gần chợ sinh viên và quán cơm bình dân.\n- Phù hợp 1–2 sinh viên cần phòng tiết kiệm chi phí.',
+ 'available', 'approved', 0, 219, 'Ngõ yên tĩnh, gần chợ ĐH Vinh', '2026-09-25 08:40:00'),
 
-(1, 'KTX-B101', 'Phòng KTX Nữ Tòa B101 sạch đẹp, ban công thoáng', 'Ký túc xá', 'Nữ', 'Tòa B', 1, 25.0, 4,
- 600000, 'Nghệ An', '182 Lê Duẩn, Bến Thủy, TP Vinh, Nghệ An', 1, '200m',
- 'Điều hòa, Wi-Fi, Nóng lạnh, Chỗ để xe, An ninh 24/7',
- 'Khu ký túc xá nữ riêng biệt, cổng khóa vân tay, có sân phơi rộng rãi và máy giặt chung.',
- 'available', 'approved', 0, 276, 'Phòng có điều hòa', '2026-10-18 11:20:00'),
+(1, 'KTX-D2-305', 'Phòng KTX Nữ 4 giường tầng 3 Dãy nhà số 2 ĐH Vinh, ban công thoáng', 'Ký túc xá', 'Nữ', 'KTX Dãy số 2', 3, 25.0, 4,
+ 600000, 'Nghệ An', '182 Lê Duẩn, phường Bến Thủy, TP Vinh, Nghệ An', 1, '140m',
+ 'Điều hòa, Nóng lạnh, Wi-Fi, Chỗ để xe, An ninh 24/7',
+ 'Khu ký túc xá nữ riêng biệt tầng 3, hành lang sạch đẹp, có khu phơi đồ thoáng nắng và máy giặt chung.\n- Trang bị: 2 giường tầng, 4 bàn học, điều hòa 2 chiều, bình nóng lạnh.\n- Chi phí điện nước minh bạch theo chỉ số đồng hồ phòng chia đều.\n- Giờ đóng cổng nội trú 22h30 đảm bảo an toàn tuyệt đối.',
+ 'available', 'approved', 0, 298, 'Còn 3 suất nữ', '2026-10-10 11:20:00'),
 
-(2, 'CCMN-LD01', 'Chung cư mini full nội thất đường Lê Duẩn TP Vinh', 'Chung cư mini', 'Nam/Nữ', 'Chung cư Lê Duẩn', 3, 30.0, 2,
- 2800000, 'Nghệ An', '210 Lê Duẩn, Trung Đô, TP Vinh, Nghệ An', 1, '600m',
+(2, 'CCMN-LD210', 'Chung cư mini full nội thất ban công lớn mặt ngõ 210 Lê Duẩn', 'Chung cư mini', 'Nam/Nữ', 'Chung cư mini Lê Duẩn', 3, 30.0, 2,
+ 2900000, 'Nghệ An', '210 Lê Duẩn, phường Trung Đô, TP Vinh, Nghệ An', 1, '600m',
  'Điều hòa, Nóng lạnh, Wi-Fi, Máy giặt, Tủ lạnh, Chỗ để xe, An ninh 24/7, Giờ giấc tự do',
- 'Căn hộ mini ban công lớn, đầy đủ giường tủ, điều hòa inverter, tủ lạnh, máy giặt riêng, thang máy.',
- 'available', 'approved', 0, 510, 'Full đồ vào ở ngay', '2026-11-04 16:00:00'),
+ 'Căn hộ mini 30m² full đồ chỉ việc xách vali vào ở: giường gỗ 1m6, tủ quần áo lớn, điều hòa inverter, tủ lạnh 130L, máy giặt, bàn làm việc và cửa kính ban công nhiều ánh sáng.\n- Điện: 3.500đ/kWh, nước: 20.000đ/m³, wifi + rác: 100.000đ/phòng.\n- Có thang máy, hầm để xe rộng, khóa cổng từ và camera các tầng.',
+ 'available', 'approved', 0, 534, 'Full nội thất, có thang máy', '2026-10-28 16:00:00'),
 
-(2, 'OG-TT01', 'Tìm bạn nữ ở ghép phòng rộng phường Trường Thi', 'Ở ghép', 'Nữ', 'Nhà trọ Trường Thi', 2, 24.0, 2,
- 850000, 'Nghệ An', '68 Võ Thị Sáu, Trường Thi, TP Vinh, Nghệ An', 1, '900m',
+(2, 'OG-VTS68', 'Tìm 1 bạn nữ ở ghép phòng rộng 24m² đường Võ Thị Sáu, Trường Thi', 'Ở ghép', 'Nữ', 'Nhà trọ Võ Thị Sáu', 2, 24.0, 2,
+ 850000, 'Nghệ An', '68 Võ Thị Sáu, phường Trường Thi, TP Vinh, Nghệ An', 1, '850m',
  'Điều hòa, Nóng lạnh, Wi-Fi, Máy giặt, Chỗ để xe, Giờ giấc tự do',
- 'Cần tìm 1 bạn nữ sinh viên gọn gàng ở ghép, phòng có sẵn điều hòa, máy giặt, bếp riêng, gần quảng trường.',
- 'available', 'approved', 0, 164, 'Chia đôi tiền điện nước', '2026-11-22 19:10:00'),
+ 'Hiện phòng đang có 1 bạn nữ sinh viên năm 3 Sư phạm ở, cần tìm thêm 1 bạn nữ gọn gàng, hòa đồng ở ghép để chia tiền phòng.\n- Phòng 24m² rất thoáng, sẵn 2 giường riêng, bàn học đôi, tủ quần áo, điều hòa và máy giặt chung.\n- Tiền phòng chia đôi: 850.000đ/người/tháng. Điện 3.500đ/kWh, nước 18.000đ/m³ chia theo thực tế.',
+ 'available', 'approved', 0, 184, 'Ưu tiên sinh viên nữ ĐH Vinh', '2026-11-12 19:10:00'),
 
-(2, 'PT-HN01', 'Phòng trọ khu vực Hưng Dũng gần bệnh viện & công viên', 'Phòng trọ', 'Nam/Nữ', 'Nhà trọ Hưng Dũng', 2, 22.0, 2,
- 1700000, 'Nghệ An', '25 Nguyễn Viết Xuân, Hưng Dũng, TP Vinh, Nghệ An', 0, '2.8km',
- 'Điều hòa, Nóng lạnh, Wi-Fi, Chỗ để xe, Giờ giấc tự do',
- 'Phòng rộng rãi khu dân cư văn minh, đường ô tô vào tận nơi, gần siêu thị và tuyến xe buýt.',
- 'available', 'approved', 0, 97, 'Khu dân cư yên tĩnh', '2026-12-03 10:05:00'),
+(2, 'PT-NVT19', 'Phòng trọ khép kín mới xây ngõ 19 Nguyễn Văn Trỗi, Bến Thủy', 'Phòng trọ', 'Nam/Nữ', 'Nhà trọ Nguyễn Văn Trỗi', 2, 20.0, 2,
+ 1650000, 'Nghệ An', 'Ngõ 19 đường Nguyễn Văn Trỗi, phường Bến Thủy, TP Vinh, Nghệ An', 1, '350m',
+ 'Điều hòa, Nóng lạnh, Wi-Fi, Gác lửng, Chỗ để xe, Giờ giấc tự do',
+ 'Nhà trọ mới sơn sửa sạch sẽ, phòng 20m² có gác lửng, cửa sổ thoáng mát hướng ra sân, bệ bếp lát đá hoa cương dễ vệ sinh.\n- Điện: 3.500đ/kWh, nước máy: 15.000đ/m³, wifi miễn phí.\n- Cách cổng phụ ĐH Vinh chỉ 350m, gần tiệm photo, siêu thị mini và bến xe buýt.',
+ 'available', 'approved', 0, 241, 'Miễn phí wifi, giờ giấc tự do', '2026-11-26 10:05:00'),
 
-(2, 'PT-NEW09', 'Phòng trọ mới sơn sửa đường Phượng Hoàng (chờ duyệt)', 'Phòng trọ', 'Nam/Nữ', 'Khu trọ Phượng Hoàng', 1, 19.0, 2,
- 1350000, 'Nghệ An', '88 Phượng Hoàng, Trung Đô, TP Vinh, Nghệ An', 1, '500m',
- 'Wi-Fi, Nóng lạnh, Gác lửng, Chỗ để xe',
- 'Phòng vừa hoàn thiện lại sơn tường và thiết bị vệ sinh, ưu tiên sinh viên ĐH Vinh thuê lâu dài.',
- 'available', 'pending', 0, 12, 'Tin mới đăng chờ admin duyệt', '2026-12-20 15:30:00');
+(2, 'PT-PKV42', 'Phòng trọ rộng 25m² có gác lửng & chỗ nấu ăn đường Phạm Kinh Vĩ', 'Phòng trọ', 'Nam/Nữ', 'Khu trọ Phạm Kinh Vĩ', 2, 25.0, 3,
+ 2100000, 'Nghệ An', '42 Phạm Kinh Vĩ, phường Bến Thủy, TP Vinh, Nghệ An', 1, '500m',
+ 'Điều hòa, Nóng lạnh, Wi-Fi, Gác lửng, Máy giặt, Chỗ để xe, An ninh 24/7, Giờ giấc tự do',
+ 'Phòng rộng 25m² phù hợp nhóm 2–3 sinh viên ở chung tiết kiệm chi phí. Gác lửng cao đứng thoải mái, có ban công phơi đồ riêng, sẵn điều hòa và nóng lạnh.\n- Điện: 3.500đ/kWh, nước: 18.000đ/m³, gửi xe tầng trệt rộng rãi.\n- Khu vực tập trung đông sinh viên ĐH Vinh, ăn uống và sinh hoạt rất thuận tiện.',
+ 'available', 'approved', 0, 173, 'Ở được tối đa 3 người', '2026-12-09 15:20:00'),
+
+(2, 'CCMN-NVX25', 'Chung cư mini 28m² đường Nguyễn Viết Xuân, Hưng Dũng (chờ duyệt)', 'Chung cư mini', 'Nam/Nữ', 'Nhà trọ Hưng Dũng', 2, 28.0, 2,
+ 2600000, 'Nghệ An', '25 Nguyễn Viết Xuân, phường Hưng Dũng, TP Vinh, Nghệ An', 0, '2.8km',
+ 'Điều hòa, Nóng lạnh, Wi-Fi, Tủ lạnh, Chỗ để xe, Giờ giấc tự do',
+ 'Căn hộ mini 28m² khu dân cư văn minh gần Bệnh viện Đa khoa TP Vinh và công viên. Đường ô tô vào tận cửa, có sẵn giường tủ, điều hòa, tủ lạnh và bếp nhỏ.\n- Điện: 3.500đ/kWh, nước: 18.000đ/m³. Đặt cọc 1 tháng, hợp đồng tối thiểu 6 tháng.',
+ 'available', 'pending', 0, 15, 'Tin mới đăng chờ Admin duyệt', '2026-12-22 15:30:00');
+
+INSERT INTO `room_images` (`room_id`, `image_path`, `is_primary`) VALUES
+(1, 'assets/rooms/ktx_dorm_4.jpg', 1),
+(1, 'assets/rooms/ktx_service_2.jpg', 0),
+(2, 'assets/rooms/ktx_service_2.jpg', 1),
+(2, 'assets/rooms/ktx_dorm_4.jpg', 0),
+(3, 'assets/rooms/phongtro_gaclung.jpg', 1),
+(3, 'assets/rooms/phongtro_binhdan.jpg', 0),
+(4, 'assets/rooms/phongtro_binhdan.jpg', 1),
+(4, 'assets/rooms/phongtro_gaclung.jpg', 0),
+(5, 'assets/rooms/ktx_dorm_4.jpg', 1),
+(5, 'assets/rooms/oghep_room.jpg', 0),
+(6, 'assets/rooms/ccmn_fullnoithat.jpg', 1),
+(6, 'assets/rooms/phongtro_gaclung.jpg', 0),
+(7, 'assets/rooms/oghep_room.jpg', 1),
+(7, 'assets/rooms/phongtro_binhdan.jpg', 0),
+(8, 'assets/rooms/phongtro_gaclung.jpg', 1),
+(8, 'assets/rooms/oghep_room.jpg', 0),
+(9, 'assets/rooms/phongtro_gaclung.jpg', 1),
+(9, 'assets/rooms/ccmn_fullnoithat.jpg', 0),
+(10, 'assets/rooms/ccmn_fullnoithat.jpg', 1),
+(10, 'assets/rooms/ktx_service_2.jpg', 0);
 
 INSERT INTO `comments` (`room_id`, `user_id`, `parent_id`, `content`, `is_hidden`, `created_at`) VALUES
 (3, 3, NULL, 'Phòng này tiền điện nước tính bao nhiêu một số vậy anh ơi?', 0, '2026-12-18 10:15:00'),

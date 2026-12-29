@@ -79,6 +79,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('room_detail.php?id=' . $id . '#comments');
     }
 
+    if ($action === 'report_rented') {
+        $note = trim((string)($_POST['report_note'] ?? ''));
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS rented_reports (
+              id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              room_id INT UNSIGNED NOT NULL,
+              user_id INT UNSIGNED NOT NULL,
+              note VARCHAR(255) DEFAULT NULL,
+              status ENUM('pending','confirmed','rejected') NOT NULL DEFAULT 'pending',
+              created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $ins = $pdo->prepare('INSERT INTO rented_reports (room_id, user_id, note) VALUES (?, ?, ?)');
+        $ins->execute([$id, (int)$user['id'], $note !== '' ? $note : 'Người dùng báo cáo phòng này đã được cho thuê.']);
+        set_flash('success', 'Đã gửi báo cáo phòng đã thuê tới quản trị viên.');
+        redirect('room_detail.php?id=' . $id);
+    }
+
     if ($action === 'delete_comment') {
         $commentId = (int)($_POST['comment_id'] ?? 0);
         $del = $pdo->prepare('DELETE FROM comments WHERE id = ? AND room_id = ? AND (user_id = ? OR ? = 1)');
@@ -313,6 +331,19 @@ require __DIR__ . '/includes/public_top.php';
       <p style="margin: 6px 0;"><strong>Email:</strong> <?= e($room['author_email'] ?: 'Chưa cập nhật') ?></p>
       <p style="margin: 6px 0;"><strong>Ngày đăng:</strong> <?= e(format_datetime_vn($room['created_at'])) ?></p>
       <a href="contact.php?subject=<?= urlencode('Hỏi thuê phòng ' . $room['room_code']) ?>" class="btn btn-primary btn-block" style="margin-top: 12px;">Gửi lời nhắn liên hệ</a>
+
+      <?php if ($user && $room['status'] === 'available'): ?>
+        <hr style="border:none; border-top:1px solid var(--border); margin: 16px 0;">
+        <form method="post" onsubmit="return confirm('Gửi báo cáo phòng này đã được cho thuê?');">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="report_rented">
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label for="report_note">Báo cáo phòng đã thuê</label>
+            <input type="text" id="report_note" name="report_note" placeholder="Ghi chú (VD: Đã liên hệ chủ trọ báo hết phòng)">
+          </div>
+          <button type="submit" class="btn btn-warning btn-sm btn-block">Gửi báo cáo đã thuê</button>
+        </form>
+      <?php endif; ?>
     </div>
   </aside>
 </div>

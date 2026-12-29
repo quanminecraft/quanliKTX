@@ -12,6 +12,8 @@ $roomType = trim((string)($_GET['room_type'] ?? ''));
 $location = trim((string)($_GET['location'] ?? ''));
 $minPrice = isset($_GET['min_price']) && $_GET['min_price'] !== '' ? max(0, (int)$_GET['min_price']) : null;
 $maxPrice = isset($_GET['max_price']) && $_GET['max_price'] !== '' ? max(0, (int)$_GET['max_price']) : null;
+$minArea = isset($_GET['min_area']) && $_GET['min_area'] !== '' ? max(0.0, (float)$_GET['min_area']) : null;
+$maxArea = isset($_GET['max_area']) && $_GET['max_area'] !== '' ? max(0.0, (float)$_GET['max_area']) : null;
 $selectedAmenities = isset($_GET['amenities']) && is_array($_GET['amenities']) ? array_values(array_intersect($_GET['amenities'], AMENITY_OPTIONS)) : [];
 $nearVinh = isset($_GET['near_vinh']) && $_GET['near_vinh'] === '1';
 $sort = (string)($_GET['sort'] ?? 'newest');
@@ -46,6 +48,14 @@ if ($minPrice !== null) {
 if ($maxPrice !== null) {
     $where[] = 'r.price_per_month <= ?';
     $params[] = $maxPrice;
+}
+if ($minArea !== null) {
+    $where[] = 'r.area >= ?';
+    $params[] = $minArea;
+}
+if ($maxArea !== null) {
+    $where[] = 'r.area <= ?';
+    $params[] = $maxArea;
 }
 if ($nearVinh) {
     $where[] = 'r.near_vinh_uni = 1';
@@ -130,6 +140,14 @@ require __DIR__ . '/includes/public_top.php';
       <div class="form-group">
         <label for="max_price">Đến giá (VNĐ)</label>
         <input type="number" id="max_price" name="max_price" min="0" step="100000" placeholder="3000000" value="<?= $maxPrice !== null ? $maxPrice : '' ?>">
+      </div>
+      <div class="form-group">
+        <label for="min_area">Diện tích từ (m²)</label>
+        <input type="number" id="min_area" name="min_area" min="0" step="1" placeholder="15" value="<?= $minArea !== null ? $minArea : '' ?>">
+      </div>
+      <div class="form-group">
+        <label for="max_area">Đến diện tích (m²)</label>
+        <input type="number" id="max_area" name="max_area" min="0" step="1" placeholder="40" value="<?= $maxArea !== null ? $maxArea : '' ?>">
       </div>
       <div class="form-group">
         <label for="sort">Sắp xếp</label>

@@ -105,6 +105,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('rooms.php');
     }
 
+    if ($action === 'update_status') {
+        $id = (int)($_POST['id'] ?? 0);
+        $newStatus = (string)($_POST['status'] ?? 'available');
+        if (!in_array($newStatus, ['available', 'rented', 'full', 'maintenance'], true)) {
+            $newStatus = 'available';
+        }
+        $pdo->prepare('UPDATE rooms SET status = ? WHERE id = ?')->execute([$newStatus, $id]);
+        set_flash('success', 'Đã cập nhật trạng thái tin đăng.');
+        redirect('rooms.php');
+    }
+
+    if ($action === 'resolve_report') {
+        $reportId = (int)($_POST['report_id'] ?? 0);
+        $decision = (string)($_POST['decision'] ?? 'confirmed');
+        $roomId = (int)($_POST['room_id'] ?? 0);
+        if ($decision === 'confirmed' && $roomId > 0) {
+            $pdo->prepare("UPDATE rooms SET status = 'rented' WHERE id = ?")->execute([$roomId]);
+            $pdo->prepare("UPDATE rented_reports SET status = 'confirmed' WHERE id = ?")->execute([$reportId]);
+            set_flash('success', 'Đã xác nhận báo cáo và chuyển trạng thái phòng sang Đã cho thuê.');
+        } else {
+            $pdo->prepare("UPDATE rented_reports SET status = 'rejected' WHERE id = ?")->execute([$reportId]);
+            set_flash('success', 'Đã từ chối báo cáo đã thuê.');
+        }
+        redirect('rooms.php');
+    }
+
     if ($action === 'delete') {
         $id = (int)($_POST['id'] ?? 0);
         $chk = $pdo->prepare('SELECT COUNT(*) FROM contracts WHERE room_id = ?');
@@ -164,6 +190,21 @@ $sql .= ' ORDER BY r.id DESC';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $rooms = $stmt->fetchAll();
+
+// Danh sach bao cao da thue dang cho xu ly
+$pendingReports = [];
+try {
+    $pendingReports = $pdo->query("
+        SELECT rr.*, r.room_code, r.title AS room_title, u.full_name AS reporter_name
+        FROM rented_reports rr
+        JOIN rooms r ON r.id = rr.room_id
+        JOIN users u ON u.id = rr.user_id
+        WHERE rr.status = 'pending'
+        ORDER BY rr.id DESC
+    ")->fetchAll();
+} catch (PDOException $e) {
+    $pendingReports = [];
+}
 
 $selectedAmenities = parse_amenities($editRoom['amenities'] ?? '');
 $pageTitle = 'Quản lý tin đăng phòng';
@@ -280,6 +321,57 @@ require __DIR__ . '/../includes/admin_top.php';
   </form>
 </div>
 
+<?php if (!empty($pendingReports)): ?>
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Báo cáo phòng đã thuê từ người dùng (<?= count($pendingReports) ?> chờ xử lý)</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Phòng</th>
+          <th>Người báo cáo</th>
+          <th>Ghi chú</th>
+          <th>Thời gian</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($pendingReports as $rep): ?>
+          <tr>
+            <td><strong><?= e($rep['room_code']) ?></strong> - <?= e($rep['room_title']) ?></td>
+            <td><?= e($rep['reporter_name']) ?></td>
+            <td><?= e($rep['note'] ?? '-') ?></td>
+            <td><?= e(format_datetime_vn($rep['created_at'])) ?></td>
+            <td>
+              <div class="actions">
+                <form method="post" class="inline-form">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="resolve_report">
+                  <input type="hidden" name="report_id" value="<?= (int)$rep['id'] ?>">
+                  <input type="hidden" name="room_id" value="<?= (int)$rep['room_id'] ?>">
+                  <input type="hidden" name="decision" value="confirmed">
+                  <button type="submit" class="btn btn-success btn-sm">Xác nhận đã thuê</button>
+                </form>
+                <form method="post" class="inline-form">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="resolve_report">
+                  <input type="hidden" name="report_id" value="<?= (int)$rep['id'] ?>">
+                  <input type="hidden" name="room_id" value="<?= (int)$rep['room_id'] ?>">
+                  <input type="hidden" name="decision" value="rejected">
+                  <button type="submit" class="btn btn-secondary btn-sm">Bỏ qua</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+<?php endif; ?>
+
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">Danh sách tin đăng (<?= count($rooms) ?>)</h2>
@@ -332,7 +424,19 @@ require __DIR__ . '/../includes/admin_top.php';
               </td>
               <td><?= e($r['author_name']) ?></td>
               <td class="text-right"><?= e(format_vnd((int)$r['price_per_month'])) ?></td>
-              <td><?= room_status_badge((string)$r['status']) ?></td>
+              <td>
+                <form method="post" class="inline-form">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="update_status">
+                  <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                  <select name="status" onchange="this.form.submit()" style="padding:4px 6px; font-size:12px; width:auto;">
+                    <option value="available" <?= $r['status'] === 'available' ? 'selected' : '' ?>>Còn phòng</option>
+                    <option value="rented" <?= $r['status'] === 'rented' ? 'selected' : '' ?>>Đã cho thuê</option>
+                    <option value="full" <?= $r['status'] === 'full' ? 'selected' : '' ?>>Đã đầy</option>
+                    <option value="maintenance" <?= $r['status'] === 'maintenance' ? 'selected' : '' ?>>Bảo trì</option>
+                  </select>
+                </form>
+              </td>
               <td>
                 <?= approval_status_badge((string)$r['approval_status']) ?>
                 <?php if ((int)$r['is_hidden'] === 1): ?>

@@ -99,6 +99,32 @@ function get_flash(): ?array
     return $flash;
 }
 
+function generate_captcha(string $key = 'default'): string
+{
+    $chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    $code = '';
+    for ($i = 0; $i < 5; $i++) {
+        $code .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    $_SESSION['captcha'][$key] = $code;
+    return $code;
+}
+
+function get_captcha(string $key = 'default'): string
+{
+    if (empty($_SESSION['captcha'][$key])) {
+        return generate_captcha($key);
+    }
+    return (string)$_SESSION['captcha'][$key];
+}
+
+function verify_captcha(string $input, string $key = 'default'): bool
+{
+    $expected = (string)($_SESSION['captcha'][$key] ?? '');
+    generate_captcha($key);
+    return $expected !== '' && strcasecmp(trim($input), $expected) === 0;
+}
+
 function redirect(string $url): void
 {
     header('Location: ' . $url);

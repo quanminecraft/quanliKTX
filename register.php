@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $old['phone'] = trim((string)($_POST['phone'] ?? ''));
     $password = (string)($_POST['password'] ?? '');
     $confirm = (string)($_POST['confirm_password'] ?? '');
+    $captchaInput = trim((string)($_POST['captcha'] ?? ''));
 
     if (!preg_match('/^[a-zA-Z0-9_]{4,30}$/', $old['username'])) {
         $errors[] = 'Tên đăng nhập phải từ 4-30 ký tự (chữ cái, số hoặc dấu gạch dưới).';
@@ -38,6 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($password !== $confirm) {
         $errors[] = 'Mật khẩu xác nhận không khớp.';
+    }
+    if (!verify_captcha($captchaInput, 'register')) {
+        $errors[] = 'Mã CAPTCHA không chính xác.';
     }
 
     if (empty($errors)) {
@@ -99,9 +103,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <label for="password">Mật khẩu (tối thiểu 6 ký tự) *</label>
         <input type="password" id="password" name="password" minlength="6" required>
       </div>
-      <div class="form-group" style="margin-bottom: 16px;">
+      <div class="form-group" style="margin-bottom: 12px;">
         <label for="confirm_password">Nhập lại mật khẩu *</label>
         <input type="password" id="confirm_password" name="confirm_password" minlength="6" required>
+      </div>
+      <div class="form-group" style="margin-bottom: 16px;">
+        <label for="captcha">Mã xác nhận (CAPTCHA) *</label>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+          <img id="regCaptchaImg" src="captcha.php?k=register&amp;t=<?= time() ?>" alt="CAPTCHA" style="height:40px; border-radius:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('regCaptchaImg').src='captcha.php?k=register&refresh=1&t='+Date.now();">Đổi mã</button>
+        </div>
+        <input type="text" id="captcha" name="captcha" placeholder="Nhập 5 ký tự trong ảnh" maxlength="8" required>
       </div>
       <button type="submit" class="btn btn-primary btn-block">Đăng ký ngay</button>
     </form>
