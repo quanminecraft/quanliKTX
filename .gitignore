@@ -1,0 +1,10 @@
+# Uploaded user files
+uploads/*
+!uploads/.gitkeep
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*.docx
+*.log
